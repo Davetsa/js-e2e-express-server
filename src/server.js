@@ -7,7 +7,7 @@ const utils = require('./utils');
 const create = async () => {
 
     // server
-    const app = express();
+  = express();
     app.use(favicon(path.join(__dirname, '../public', 'favicon.ico')));
     
     // Log request

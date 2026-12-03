@@ -5,6 +5,7 @@
 
 trigger:
 - main
+- Davetsa-patch-1
 
 pool:
   vmImage: ubuntu-latest

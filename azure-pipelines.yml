@@ -77,6 +77,6 @@ stages:
                   inputs:
                     azureSubscription: 'azure-node-lab'
                     appType: 'webAppLinux'
-                    appName: 'REPLACE-WITH-YOUR-AZURE-WEB-APP-NAME'
+                    appName: 'taavi-express-cicd-lab'
                     package: '$(Pipeline.Workspace)/drop/app.zip'
                     startUpCommand: 'npm start'

@@ -1,21 +1,82 @@
-# Node.js
-# Build a general Node.js project with npm.
-# Add steps that analyze code, save build artifacts, deploy, and more:
-# https://docs.microsoft.com/azure/devops/pipelines/languages/javascript
-
 trigger:
-- main
+  branches:
+    include:
+      - main
 
 pool:
-  vmImage: ubuntu-latest
+  vmImage: 'ubuntu-latest'
 
-steps:
-- task: NodeTool@0
-  inputs:
-    versionSpec: '20.x'
-  displayName: 'Install Node.js'
+stages:
+  - stage: Build
+    displayName: Build
+    jobs:
+      - job: BuildApp
+        displayName: Build and package Node.js app
+        steps:
+          - task: UseNode@1
+            displayName: Use Node.js 24
+            inputs:
+              version: '24.x'
 
-- script: |
-    npm install
-    npm run build
-  displayName: 'npm install and build'
+          - script: npm ci
+            displayName: Install dependencies
+
+          # Keep your existing lint, syntax checks, tests, and build steps here.
+          # If your project has a working test script, add an npm test step.
+
+          - script: npm prune --omit=dev
+            displayName: Keep production dependencies for deployment
+
+          - task: CopyFiles@2
+            displayName: Stage application files
+            inputs:
+              SourceFolder: '$(Build.SourcesDirectory)'
+              Contents: |
+                **
+                !.git/**
+                !.github/**
+                !.env
+                !.env.*
+                !.npmrc
+                !azure-pipelines.yml
+              TargetFolder: '$(Build.ArtifactStagingDirectory)/app'
+
+          - task: ArchiveFiles@2
+            displayName: Create app.zip
+            inputs:
+              rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/app'
+              includeRootFolder: false
+              archiveType: zip
+              archiveFile: '$(Build.ArtifactStagingDirectory)/app.zip'
+              replaceExistingArchive: true
+
+          - publish: '$(Build.ArtifactStagingDirectory)/app.zip'
+            artifact: drop
+            displayName: Publish ZIP as a Pipeline Artifact
+
+  - stage: Deploy
+    displayName: Deploy
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployWebApp
+        displayName: Deploy to Azure App Service
+        environment: 'Production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+
+                - download: current
+                  artifact: drop
+                  displayName: Download build artifact
+
+                - task: AzureWebApp@1
+                  displayName: Deploy Node.js ZIP
+                  inputs:
+                    azureSubscription: 'azure-node-lab'
+                    appType: 'webAppLinux'
+                    appName: 'REPLACE-WITH-YOUR-AZURE-WEB-APP-NAME'
+                    package: '$(Pipeline.Workspace)/drop/app.zip'
+                    startUpCommand: 'npm start'
